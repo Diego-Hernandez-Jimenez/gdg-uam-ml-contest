@@ -4,7 +4,7 @@ from sklearn.datasets import make_classification
 
 # Absolute imports from the project structure
 from src.classifiers.base import ABSTAIN, DummyAbstainClassifier
-from src.classifiers.ridge import RidgeClassifier
+from src.classifiers.ridge import IncrementalRidgeClassifier, RidgeClassifier
 
 
 @pytest.fixture(scope="module")
@@ -19,11 +19,14 @@ def toy_multiclass_dataset():
     return X.astype(np.float32), y
 
 
-@pytest.fixture
-def fitted_ridge(toy_multiclass_dataset):
-    """Provides a fitted RidgeClassifier on the toy 8-class dataset without abstention."""
+@pytest.fixture(
+    params=[RidgeClassifier, IncrementalRidgeClassifier],
+    ids=["ridge", "incremental-ridge"],
+)
+def fitted_ridge_classifier(request, toy_multiclass_dataset):
+    """Provides either Ridge classifier fitted on the toy 8-class dataset."""
     X, y = toy_multiclass_dataset
-    clf = RidgeClassifier()
+    clf = request.param()
     clf.fit(X, y)
     return clf
 
@@ -60,33 +63,37 @@ def test_dummy_abstain_classifier_streaming():
 # ==============================================================================
 
 
-def test_ridge_classifier_standard_batch(toy_multiclass_dataset, fitted_ridge):
-    """Validates standard RidgeClassifier prediction output in batch mode (8 classes)."""
+def test_ridge_classifier_standard_batch(
+    toy_multiclass_dataset, fitted_ridge_classifier
+):
+    """Validates Ridge classifier batch predictions on 8 classes."""
     X, _ = toy_multiclass_dataset
-    preds = fitted_ridge.predict(X)
+    preds = fitted_ridge_classifier.predict(X)
 
     assert preds.shape == (X.shape[0],)
-    assert set(preds).issubset(
-        set(range(8))
-    )  # Class IDs must fall strictly within 0..7
+    assert set(preds).issubset(set(range(8)))
 
 
-def test_ridge_classifier_standard_streaming(fitted_ridge):
-    """Validates standard RidgeClassifier prediction output in single-sample mode (1D)."""
+def test_ridge_classifier_standard_streaming(fitted_ridge_classifier):
+    """Validates Ridge classifier single-sample prediction output."""
     single_sample = np.array(
         [0.1, -0.5, 1.2, -0.8, 0.3, 0.4, -0.2, 1.1, -1.0, 0.5], dtype=np.float32
     )
-    pred = fitted_ridge.predict(single_sample)
+    pred = fitted_ridge_classifier.predict(single_sample)
 
     assert isinstance(pred, int)
-    assert pred in set(range(8))  # Returns a single int class in 0..7
+    assert pred in set(range(8))
 
 
-def test_ridge_not_fitted_raises():
-    """Ensures prediction on an unfitted RidgeClassifier instance raises ValueError."""
-    clf = RidgeClassifier()
+@pytest.mark.parametrize(
+    "classifier_class", [RidgeClassifier, IncrementalRidgeClassifier]
+)
+def test_ridge_classifier_not_fitted_raises(classifier_class):
+    """Ensures an unfitted Ridge classifier raises on prediction."""
+    clf = classifier_class()
     with pytest.raises(
-        ValueError, match="RidgeClassifier must be fitted before calling predict."
+        ValueError,
+        match=f"{classifier_class.__name__} must be fitted before calling predict.",
     ):
         clf.predict(np.array([1.0, 2.0]))
 
@@ -96,19 +103,22 @@ def test_ridge_not_fitted_raises():
 # ==============================================================================
 
 
-def test_ridge_multiclass_abstention_boundary(toy_multiclass_dataset):
-    """Ensures RidgeClassifier correctly calculates top-1 vs top-2 margin in 8-class setup."""
+@pytest.mark.parametrize(
+    "classifier_class", [RidgeClassifier, IncrementalRidgeClassifier]
+)
+def test_ridge_multiclass_abstention_boundary(
+    toy_multiclass_dataset, classifier_class
+):
+    """Ensures Ridge classifiers apply their multiclass margin threshold."""
     X, y = toy_multiclass_dataset
 
     # Large confidence threshold forces abstention on uncertain/boundary samples
-    clf = RidgeClassifier(confidence_threshold=1.5)
+    clf = classifier_class(confidence_threshold=1.5)
     clf.fit(X, y)
 
     # 1. Test Batch mode
     preds_batch = clf.predict(X)
-    assert (
-        ABSTAIN in preds_batch
-    )  # Some samples must fallback to ABSTAIN due to low margins
+    assert ABSTAIN in preds_batch
 
     # 2. Test Streaming mode on a highly uncertain sample
     # A vector of zeros gives flat/very low margin scores across classes, triggering abstention
