@@ -1,19 +1,39 @@
-# Machine learning contest GDG on campus UAM 🚀🏆
-### 1st Edition
+# Machine learning contest GDG on campus UAM 2026🚀🏆
 
 - 🔗 [Competition](https://gdguam.es/blog/guia-concurso-de-ml)
 - 🔗 [Repo with contest materials](https://github.com/GDG-UAM/ml-contest-materials.git)
+
+## Instructions
+
+The competition consists of classifying multichannel time series into 8 classes under a strict inference-time budget.
+
+Key requirements and evaluation constraints:
+
+- Input: Each sample contains 4 channels × 256 time steps (float32), potentially including NaN values, alongside metadata (sample_rate, group, level).
+- Output: Model.predict(x) must return an integer class ID (0–7), or ABSTAIN (-1) when the model cannot make a reliable prediction.
+- Submission: A GitHub repository containing a top-level model.py implementing class Model, all pre-trained model weights and dependencies (requirements.txt). Training takes place beforehand; no training or internet access is available during inference.
+- Inference constraints: Predictions are processed one sample at a time. Each run has a 60-second cumulative prediction budget, with a maximum of 0.5 seconds per prediction (calls exceeding 0.75 seconds are terminated). Model initialization has a separate 120-second timeout.
+- Evaluation: Three independent runs are performed in Google Colab, and the final ranking uses their mean score.
+- Scoring: The metric combines prediction speed, per-class precision and penalties for incorrect predictions. It uses a geometric mean across all 8 classes, making balanced performance particularly important. Abstentions are neither correct nor incorrect, but still count towards the evaluated samples.
+- Generalization: Evaluation samples may differ from the training data in noise, value ranges and class distribution. Validation on held-out data and test_demo.npz is therefore essential.
+
+**Important**: Optimize not only for accuracy but also for inference speed and balanced performance across all classes.
+
+For the complete rules, setup instructions, evaluation details and scoring formula, refer to the official participant materials in [contest_materials/README.md](contest_materials/README.md).
+
 
 
 ## Approach
 
 ### General architecture design:
 - **Composable modules:** The project is designed following a modular structure (preprocessing, feature extraction, classifier). These components are decoupled and orchestrated inside a unified, end-to-end time series pipeline (defined in src/training/pipeline.py). This pipeline is built to handle both batch fitting and single-sample inference at runtime.
+- **Preprocessing details:** The available transformations and the configured preprocessing sequence are described in [src/preprocessing/README.md](src/preprocessing/README.md).
+- **Feature extraction details:** The feature extractors, their outputs, and the configured feature set are described in [src/features/README.md](src/features/README.md).
 - **Local testing:** Each component is locally tested under test/ using pytest. This guarantees that feature extractions, preprocessing filters, and incremental steps are correct and do not leak state.
 - **Exploratory analysis:** Basic data exploration, prototyping of feature extractors, and proof-of-concept tests are documented in notebooks within the notebooks/ directory.
 - **"Template" approach:** The engineering design decouples hyperparameters and recipes. Different configurations are specified via YAML files in configs/, allowing us to experiment with new feature counts or classifier parameters without modifying the training engine.
 - **Decoupled low-latency inference:** The entrypoint model.py is generic. It implements the competition contract and loads the latest serialized pipeline artifact (artifacts/latest.joblib) unless overridden by the MODEL_WEIGHTS environment variable.
-- **Training workflow:** The script src/train.py orchestrates the experiment lifecycle:
+- **Training workflow:** The script src/train.py orchestrates the experiment lifecycle (see the [training guide](src/training/README.md) for configuration, fitting modes, and evaluation details):
   1. Parses a YAML config file.
   2. Runs optional stratified cross-validation generating out-of-fold (OOF) predictions to evaluate performance without leakage.
   3. Fits the complete time series pipeline on the target dataset.
@@ -30,12 +50,13 @@ We implement a pipeline configured in configs/minirocket.yaml under the name min
 - **Preprocessing:** 
   - **NaN interpolation:** Cleans missing observations in the channels to avoid propagation issues.
   - **Hampel filter (window: 5, n_sigmas: 3.0):** Applied channel-wise to detect and filter out high-amplitude outliers or spikes without distorting the underlying signal structure.
-- **Feature extractor:** 
-  - We concatenate standard signal descriptors (baseline), summary stats, and a custom implementation of MiniRocket (minirocket) generating 2500 random features. 
+  - See the [preprocessing guide](src/preprocessing/README.md) for the other available step and further details.
+- **Feature extractor:** See the [feature extraction guide](src/features/README.md) for descriptions of the extractors and the feature scaling stage.
+  - We concatenate standard signal descriptors (baseline), summary stats, and a custom implementation of MiniRocket (configured with 2500 features, yielding 2436 with the current implementation).
   - All extracted features are globally standardized (normalize_features: true) prior to classification.
-- **Classifier:** 
-  - **Ridge classifier:** We train a scikit-learn RidgeClassifierCV configured with balanced class weights, optimizing the penalty parameter alpha via internal cross-validation to maximize the F1-Macro score.
-  - *Alternative out-of-core learning:* We developed and tested an exact, memory-efficient incremental version (IncrementalRidgeClassifier and SGDLinearClassifier in src/classifiers/classifiers.py) capable of training on massive sets via Gram matrix accumulation or Stochastic Gradient Descent. While functional, it was not necessary for the final 100k full-batch training configuration.
+- **Classifier:** See the [classifier guide](src/classifiers/README.md) for the Ridge and incremental Ridge approaches.
+  - **Ridge classifier:** We train a scikit-learn RidgeClassifierCV with balanced class weights, selecting its penalty parameter via cross-validation using macro-F1.
+  - **Incremental alternative:** `IncrementalRidgeClassifier` accumulates weighted Gram-matrix statistics in batches and selects its penalty on a bounded validation subset. It was not needed for the current full-batch configuration.
 - **Abstain logic (The "Noise gate"):**
   - Instead of relying on a margin prediction threshold, we introduce a high-frequency noise gate inside our time series pipeline. 
   - During single-sample inference, we calculate the standard deviation of first-order differences on the clean signal across all channels: max(std(diff(x))). If this high-frequency noise metric exceeds noise_threshold: 3.5, the model proactively abstains (-1) to avoid making predictions on low-quality signals, protecting the official geometric mean score.
@@ -60,7 +81,7 @@ rank  project   mean   best  worst  median  trimmed_mean  mean_minus_std  failed
     1  model    24.48  26.92  21.49   25.03         24.48           22.23            0             0.8458      1.589e+04        0.003926
 ```
 
-Performance for test_demo:
+Performance for test_demo (pretty bad I'm afraid...):
 
 ```bash
 [model] run 0  score=1.168  n=400  acc=0.640  latency=3.3ms  end=stream_exhausted  ok
@@ -144,14 +165,10 @@ just clean
 
 ### Competition (Google Colab)
 
-First we clone the required repositories and combine the code
+Clone the project repository; the official competition materials are included under `contest_materials/`.
 
 ```bash
 ! git clone https://github.com/Diego-Hernandez-Jimenez/gdg-uam-ml-contest.git
-! git clone -q https://github.com/GDG-UAM/ml-contest-materials.git ml-contest-materials
-
-! mv ml-contest-materials/competition_api.py gdg-uam-ml-contest/competition_api.py
-! mv ml-contest-materials/harness.py gdg-uam-ml-contest/harness.py
 
 %cd gdg-uam-ml-contest/
 ```
@@ -173,8 +190,8 @@ We install dependencies of the project
 Finally, we evaluate the model on the target data (this command will use the latest.joblib model)
 
 ```bash
-! python harness.py evaluate --model model.py
-! python harness.py evaluate --model model.py --source file:data/test_demo.npz
+! python contest_materials/harness.py evaluate --model model.py
+! python contest_materials/harness.py evaluate --model model.py --source file:data/test_demo.npz
 ```
 ---
 
