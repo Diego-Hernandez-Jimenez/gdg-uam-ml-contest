@@ -80,7 +80,9 @@ def test_minirocket_features_batch(batch_synthetic_data):
     extractor.fit(batch_synthetic_data)
     features = extractor.transform(batch_synthetic_data)
 
-    expected_features = extractor.parameters_[4].shape[0]
+    parameters = extractor.parameters_
+    assert parameters is not None
+    expected_features = parameters[4].shape[0]
     assert features.shape == (3, expected_features)
     assert not np.isnan(features).any()
     assert not (features == 0).all()
@@ -95,7 +97,9 @@ def test_minirocket_features_streaming(batch_synthetic_data, streaming_synthetic
     features = extractor.transform(streaming_synthetic_sample)
 
     # Assert shape is 1D (F,) matching the single sample inference contract
-    assert features.shape == (extractor.parameters_[4].shape[0],)
+    parameters = extractor.parameters_
+    assert parameters is not None
+    assert features.shape == (parameters[4].shape[0],)
     assert not np.isnan(features).any()
 
 
@@ -123,7 +127,9 @@ def test_feature_union_unscaled(batch_synthetic_data):
     union.fit(batch_synthetic_data)
     batch_out = union.transform(batch_synthetic_data)
 
-    expected_rocket_dim = rocket.parameters_[4].shape[0]
+    parameters = rocket.parameters_
+    assert parameters is not None
+    expected_rocket_dim = parameters[4].shape[0]
     expected_total_dim = expected_rocket_dim + 24
 
     # 1. Validate concatenated batch shape

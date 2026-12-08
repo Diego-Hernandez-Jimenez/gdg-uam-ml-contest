@@ -51,14 +51,13 @@ def compute_metrics(
 
         class_preds = y_pred[class_mask]
         class_abstained = int(np.sum(class_preds == -1))
+        class_accuracy = per_class_acc[c]
 
         per_class[str(c)] = {
             "total_samples": class_total,
             "abstained_samples": class_abstained,
             "abstention_rate": float(class_abstained / class_total),
-            "accuracy_all": float(per_class_acc[c])
-            if per_class_acc[c] is not None
-            else 0.0,
+            "accuracy_all": float(class_accuracy) if class_accuracy is not None else 0.0,
         }
 
     return {
@@ -112,7 +111,10 @@ def train_and_evaluate(
                 batch_size=config.training.batch_size,
                 n_epochs=config.training.epochs,
             )
-            oof_preds[val_idx] = fold_model.predict(X[val_idx])
+            fold_preds = fold_model.predict(X[val_idx])
+            if not isinstance(fold_preds, np.ndarray):
+                raise TypeError("Batch prediction returned a scalar.")
+            oof_preds[val_idx] = fold_preds
         cv_metrics = compute_metrics(y, oof_preds)
 
     # 2. Fit final model on 100% of the dataset
@@ -122,6 +124,8 @@ def train_and_evaluate(
     )
 
     train_preds = final_model.predict(X)
+    if not isinstance(train_preds, np.ndarray):
+        raise TypeError("Batch prediction returned a scalar.")
     train_metrics = compute_metrics(y, train_preds)
 
     # 3. Save model artifacts (.joblib)

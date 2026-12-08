@@ -36,3 +36,6 @@ test target_test="":
 
 deps:
     cd {{root}} &&uv export --format requirements-txt --output-file requirements.txt
+
+type-check:
+    uvx --from ty==0.0.73 ty check

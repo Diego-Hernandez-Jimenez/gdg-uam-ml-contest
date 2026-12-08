@@ -175,8 +175,8 @@ class IncrementalRidgeClassifier(Classifier):
     def finalize_fit(self) -> IncrementalRidgeClassifier:
         if (
             self._gram is None
-            or self._wx_sum is not None
-            and self._w_sum is None
+            or self._wx_sum is None
+            or self._w_sum is None
             or self.classes_ is None
         ):
             raise ValueError("No batches were accumulated before calling finalize_fit.")
@@ -298,6 +298,7 @@ class IncrementalRidgeClassifier(Classifier):
         self, X: np.ndarray, y: np.ndarray, batch_size: int = 4096
     ) -> IncrementalRidgeClassifier:
         self.set_class_weights_from_labels(y)
+        assert self.classes_ is not None
         for start in range(0, X.shape[0], batch_size):
             self.partial_fit_model(
                 X[start : start + batch_size],

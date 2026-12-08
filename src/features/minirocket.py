@@ -153,7 +153,7 @@ def _quantiles(n: int) -> np.ndarray:
 
 def _fit(
     X: np.ndarray, num_features: int = 10_000, max_dilations_per_kernel: int = 32
-) -> tuple:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     _, num_channels, input_length = X.shape
 
     dilations, num_features_per_dilation = _fit_dilations(
@@ -317,7 +317,9 @@ class MiniRocket(FeatureExtractor):
         self.num_features = num_features
         self.max_dilations_per_kernel = max_dilations_per_kernel
         self.scale_input = scale_input
-        self.parameters_ = None
+        self.parameters_: (
+            tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None
+        ) = None
 
     @staticmethod
     def _robust_scale(X: np.ndarray) -> np.ndarray:

@@ -47,9 +47,13 @@ class FeatureUnion(FeatureExtractor):
 
     def _freeze_scaler(self) -> None:
         """Freeze float32 statistics for low-latency inference and free temporary scaler."""
-        if self._scaler is not None and self._scaler.mean_ is not None:
-            self.mean_ = self._scaler.mean_.astype(np.float32)
-            std = np.sqrt(self._scaler.var_).astype(np.float32)
+        if (
+            self._scaler is not None
+            and self._scaler.mean_ is not None
+            and self._scaler.var_ is not None
+        ):
+            self.mean_ = np.asarray(self._scaler.mean_, dtype=np.float32)
+            std = np.sqrt(np.asarray(self._scaler.var_, dtype=np.float32))
             std[std < 1e-8] = 1.0
             self.std_ = std
         self._scaler = None

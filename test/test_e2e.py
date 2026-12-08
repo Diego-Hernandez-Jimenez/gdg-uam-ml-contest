@@ -80,6 +80,7 @@ def test_full_pipeline_e2e_fit_predict_save_load(synthetic_8class_dataset):
 
     # 3. Predict Phase (Batch): (N, C, L) -> (N,)
     batch_preds = pipeline.predict(X)
+    assert isinstance(batch_preds, np.ndarray)
     assert batch_preds.shape == (X.shape[0],)
     assert set(batch_preds).issubset(set(range(8)).union({ABSTAIN}))
 
@@ -159,6 +160,7 @@ def test_performance_metrics_integration(synthetic_8class_dataset):
     preds = pipeline.predict(X)
 
     # Compute metrics
+    assert isinstance(preds, np.ndarray)
     score = geomean_score(y, preds, n_classes=8)
     cm = confusion_matrix(y, preds, n_classes=8)
 
@@ -210,6 +212,7 @@ def test_ridge_variants_normalization_and_streaming_parity(
 
     # 2. Batch prediction: (N, 4, 256) -> (N,)
     batch_preds = pipeline.predict(X)
+    assert isinstance(batch_preds, np.ndarray)
     assert batch_preds.shape == (X.shape[0],)
     assert set(batch_preds).issubset(set(range(8)).union({ABSTAIN}))
 
@@ -251,10 +254,12 @@ def test_exact_standardization_equivalence_full_vs_minibatch(synthetic_8class_da
     pipe_inc.fit(X_clean, y, batch_size=5)
 
     # Global mean and std must match to floating-point precision
-    np.testing.assert_allclose(
-        fe_full.mean_, fe_incremental.mean_, rtol=1e-5, atol=1e-6
-    )
-    np.testing.assert_allclose(fe_full.std_, fe_incremental.std_, rtol=1e-5, atol=1e-6)
+    full_mean, incremental_mean = fe_full.mean_, fe_incremental.mean_
+    full_std, incremental_std = fe_full.std_, fe_incremental.std_
+    assert full_mean is not None and incremental_mean is not None
+    assert full_std is not None and incremental_std is not None
+    np.testing.assert_allclose(full_mean, incremental_mean, rtol=1e-5, atol=1e-6)
+    np.testing.assert_allclose(full_std, incremental_std, rtol=1e-5, atol=1e-6)
 
     # Predictions on single samples must be identical
     for i in range(len(X_clean)):

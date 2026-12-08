@@ -42,6 +42,7 @@ def test_dummy_abstain_classifier_batch(toy_multiclass_dataset):
     clf = DummyAbstainClassifier()
     preds = clf.predict(X)
 
+    assert isinstance(preds, np.ndarray)
     assert preds.shape == (X.shape[0],)
     assert np.all(preds == ABSTAIN)
 
@@ -70,6 +71,7 @@ def test_ridge_classifier_standard_batch(
     X, _ = toy_multiclass_dataset
     preds = fitted_ridge_classifier.predict(X)
 
+    assert isinstance(preds, np.ndarray)
     assert preds.shape == (X.shape[0],)
     assert set(preds).issubset(set(range(8)))
 
