@@ -18,3 +18,4 @@ repos:
     rev: v0.0.73
     hooks:
       - id: ty
+        exclude: ^notebooks/
