@@ -3,8 +3,8 @@ import pytest
 from sklearn.datasets import make_classification
 
 # Absolute imports from the project structure
-from src.classifiers.base import ABSTAIN
-from src.classifiers.classifiers import DummyAbstainClassifier, RidgeClassifier
+from src.classifiers.base import ABSTAIN, DummyAbstainClassifier
+from src.classifiers.ridge import RidgeClassifier
 
 
 @pytest.fixture(scope="module")

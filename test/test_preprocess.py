@@ -4,10 +4,9 @@ import numpy as np
 import pytest
 
 # Absolute imports from the src package structure
-from src.preprocessing.base import Pipeline
+from src.preprocessing.base import IdentityStep, Pipeline
 from src.preprocessing.steps import (
     HampelFilter,
-    Identity,
     NaNInterpolation,
     RobustScale,
 )
@@ -66,7 +65,7 @@ def test_data(setup_synthetic_npz_file):
 
 def test_identity_step(test_data):
     """Verifies that Identity class returns the array completely unchanged with correct dimensions."""
-    step = Identity()
+    step = IdentityStep()
     transformed = step.transform(test_data)
 
     assert transformed.shape == (4, 256)

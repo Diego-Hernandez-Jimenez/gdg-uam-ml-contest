@@ -4,7 +4,7 @@ import warnings
 
 import numpy as np
 import scipy.linalg
-from sklearn.linear_model import RidgeClassifierCV, SGDClassifier
+from sklearn.linear_model import RidgeClassifierCV
 from sklearn.metrics import f1_score
 
 from .base import ABSTAIN, Classifier
@@ -20,16 +20,6 @@ def _abstain_mask(scores: np.ndarray, threshold: float | None) -> np.ndarray:
         part = np.partition(scores, -2, axis=1)
         margin = part[:, -1] - part[:, -2]
     return margin < threshold
-
-
-class DummyAbstainClassifier(Classifier):
-    """Trivial classifier that always predicts ABSTAIN (-1)."""
-
-    def predict(self, X: np.ndarray) -> int | np.ndarray:
-        if X.ndim == 1:
-            return int(ABSTAIN)
-        return np.full(X.shape[0], ABSTAIN, dtype=int)
-
 
 class RidgeClassifier(Classifier):
     """Ridge classifier wrapper with abstention logic."""
@@ -70,81 +60,6 @@ class RidgeClassifier(Classifier):
         preds = self.model_.classes_[indices].astype(int)
         if self.confidence_threshold is not None:
             preds[mask] = ABSTAIN
-
-        return int(preds[0]) if is_single else preds
-
-
-class SGDLinearClassifier(Classifier):
-    """Memory-efficient linear classifier using Stochastic Gradient Descent."""
-
-    def __init__(
-        self,
-        loss: str = "log_loss",
-        alpha: float = 1e-4,
-        max_iter: int = 1000,
-        confidence_threshold: float | None = None,
-        random_state: int = 42,
-    ):
-        self.loss = loss
-        self.alpha = alpha
-        self.max_iter = max_iter
-        self.confidence_threshold = confidence_threshold
-        self.random_state = random_state
-        self.model_: SGDClassifier | None = None
-
-    def fit(self, X: np.ndarray, y: np.ndarray) -> SGDLinearClassifier:
-        X_train = np.asarray(X, dtype=np.float32)
-        self.model_ = SGDClassifier(
-            loss=self.loss,
-            penalty="l2",
-            alpha=self.alpha,
-            early_stopping=True,
-            validation_fraction=0.2,
-            max_iter=self.max_iter,
-            random_state=self.random_state,
-            n_jobs=-1,
-        )
-        self.model_.fit(X_train, y)
-        return self
-
-    def partial_fit_model(
-        self, X_batch: np.ndarray, y_batch: np.ndarray, classes: np.ndarray
-    ) -> None:
-        X_in = np.asarray(X_batch, dtype=np.float32)
-        if self.model_ is None:
-            self.model_ = SGDClassifier(
-                loss=self.loss,
-                penalty="l2",
-                alpha=self.alpha,
-                random_state=self.random_state,
-                n_jobs=-1,
-            )
-        self.model_.partial_fit(X_in, y_batch, classes=classes)
-
-    def predict(self, X: np.ndarray) -> int | np.ndarray:
-        if self.model_ is None:
-            raise ValueError(
-                "SGDLinearClassifier must be fitted before calling predict."
-            )
-
-        is_single = X.ndim == 1
-        X_f32 = np.asarray(X[np.newaxis, :] if is_single else X, dtype=np.float32)
-
-        if self.confidence_threshold is None:
-            preds = self.model_.predict(X_f32).astype(int)
-            return int(preds[0]) if is_single else preds
-
-        scores = self.model_.decision_function(X_f32)
-        if scores.ndim == 1 or scores.shape[1] == 1:
-            scores_1d = scores.ravel()
-            indices = (scores_1d > 0).astype(int)
-            mask = _abstain_mask(scores_1d, self.confidence_threshold)
-        else:
-            indices = np.argmax(scores, axis=1)
-            mask = _abstain_mask(scores, self.confidence_threshold)
-
-        preds = self.model_.classes_[indices].astype(int)
-        preds[mask] = ABSTAIN
 
         return int(preds[0]) if is_single else preds
 

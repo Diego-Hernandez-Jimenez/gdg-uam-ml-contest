@@ -2,10 +2,8 @@ import numpy as np
 import pytest
 
 # Absolute imports from the project root structure
-from src.features.base import FeatureUnion
-from src.features.identity import IdentityFeatures
+from src.features.base import FeatureUnion, IdentityFeatures
 from src.features.minirocket import MiniRocket
-from src.features.multirocket import MultiRocket
 from src.features.summary_stats import SummaryStatsExtractor
 
 
@@ -70,66 +68,43 @@ def test_summary_stats_batch_and_streaming(batch_synthetic_data):
 
 
 # ==============================================================================
-# PARAMETRIZED TESTS FOR ROCKET-FAMILY EXTRACTORS (MINIROCKET & MULTIROCKET)
+# TESTS FOR MINIROCKET
 # ==============================================================================
 
 
-@pytest.mark.parametrize("extractor_class", [MiniRocket, MultiRocket])
-def test_rocket_features_batch(batch_synthetic_data, extractor_class):
-    """Validates both Rocket extractors in batch mode using dynamic assertions."""
-    extractor = extractor_class(num_features=500, max_dilations_per_kernel=32)
+def test_minirocket_features_batch(batch_synthetic_data):
+    """Validates MiniRocket in batch mode."""
+    extractor = MiniRocket(num_features=500, max_dilations_per_kernel=32)
 
     # Fit and transform
     extractor.fit(batch_synthetic_data)
     features = extractor.transform(batch_synthetic_data)
 
-    # Calculate dynamic expected features
-    base_features = extractor.parameters_[4].shape[0]
-    if extractor_class is MultiRocket:
-        diff_features = extractor.parameters1_[4].shape[0]
-        expected_features = (
-            base_features + diff_features
-        ) * 4  # 4 pooling features per kernel
-    else:
-        expected_features = base_features  # 1 PPV feature per kernel
-
+    expected_features = extractor.parameters_[4].shape[0]
     assert features.shape == (3, expected_features)
     assert not np.isnan(features).any()
-    # Check that pooled features (PPV, longest stretch, mean) contain valid, stable ranges
     assert not (features == 0).all()
 
 
-@pytest.mark.parametrize("extractor_class", [MiniRocket, MultiRocket])
-def test_rocket_features_streaming(
-    batch_synthetic_data, streaming_synthetic_sample, extractor_class
-):
-    """Validates both Rocket extractors in single-sample streaming mode (C, L) -> (F,)."""
-    extractor = extractor_class(num_features=500, max_dilations_per_kernel=32)
+def test_minirocket_features_streaming(batch_synthetic_data, streaming_synthetic_sample):
+    """Validates MiniRocket in single-sample streaming mode (C, L) -> (F,)."""
+    extractor = MiniRocket(num_features=500, max_dilations_per_kernel=32)
     extractor.fit(batch_synthetic_data)
 
     # Transform streaming sample
     features = extractor.transform(streaming_synthetic_sample)
 
-    # Calculate dynamic expected features
-    base_features = extractor.parameters_[4].shape[0]
-    if extractor_class is MultiRocket:
-        diff_features = extractor.parameters1_[4].shape[0]
-        expected_features = (base_features + diff_features) * 4
-    else:
-        expected_features = base_features
-
     # Assert shape is 1D (F,) matching the single sample inference contract
-    assert features.shape == (expected_features,)
+    assert features.shape == (extractor.parameters_[4].shape[0],)
     assert not np.isnan(features).any()
 
 
-@pytest.mark.parametrize("extractor_class", [MiniRocket, MultiRocket])
-def test_rocket_not_fitted_raises(streaming_synthetic_sample, extractor_class):
-    """Asserts that transform on an unfitted Rocket extractor raises a ValueError."""
-    extractor = extractor_class(num_features=500)
+def test_minirocket_not_fitted_raises(streaming_synthetic_sample):
+    """Asserts that transform on an unfitted MiniRocket raises a ValueError."""
+    extractor = MiniRocket(num_features=500)
     with pytest.raises(
         ValueError,
-        match=f"{extractor_class.__name__} must be fitted before transforming.",
+        match="MiniRocket must be fitted before transforming.",
     ):
         extractor.transform(streaming_synthetic_sample)
 

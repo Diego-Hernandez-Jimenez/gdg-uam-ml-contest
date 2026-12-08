@@ -30,3 +30,11 @@ class Classifier:
             int if input is 1D, or np.ndarray of ints if input is 2D.
         """
         raise NotImplementedError
+
+class DummyAbstainClassifier(Classifier):
+    """Trivial classifier that always predicts ABSTAIN (-1)."""
+
+    def predict(self, X: np.ndarray) -> int | np.ndarray:
+        if X.ndim == 1:
+            return int(ABSTAIN)
+        return np.full(X.shape[0], ABSTAIN, dtype=int)

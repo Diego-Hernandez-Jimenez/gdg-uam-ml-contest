@@ -6,28 +6,25 @@ from typing import Any
 
 import yaml
 
-from src.classifiers.classifiers import (
-    DummyAbstainClassifier,
+from src.classifiers.base import DummyAbstainClassifier
+from src.classifiers.ridge import (
     IncrementalRidgeClassifier,
     RidgeClassifier,
-    SGDLinearClassifier,
 )
-from src.features.base import FeatureExtractor, FeatureUnion
+from src.features.base import FeatureExtractor, FeatureUnion, IdentityFeatures
 from src.features.baseline_features import BaselineFeaturesExtractor
-from src.features.identity import IdentityFeatures
 from src.features.minirocket import MiniRocket
-from src.features.multirocket import MultiRocket
 from src.features.summary_stats import SummaryStatsExtractor
+from src.preprocessing.base import IdentityStep
 from src.preprocessing.steps import (
     HampelFilter,
-    Identity,
     NaNInterpolation,
     RobustScale,
 )
 from src.training.pipeline import TimeSeriesPipeline
 
 PREPROCESSING_MAP: dict[str, type] = {
-    "identity": Identity,
+    "identity": IdentityStep,
     "nan_interpolation": NaNInterpolation,
     "hampel": HampelFilter,
     "robust_scale": RobustScale,
@@ -36,7 +33,6 @@ PREPROCESSING_MAP: dict[str, type] = {
 FEATURE_MAP: dict[str, type] = {
     "identity": IdentityFeatures,
     "minirocket": MiniRocket,
-    "multirocket": MultiRocket,
     "summary_stats": SummaryStatsExtractor,
     "baseline": BaselineFeaturesExtractor,
 }
@@ -45,7 +41,6 @@ CLASSIFIER_MAP: dict[str, type] = {
     "dummy": DummyAbstainClassifier,
     "ridge": RidgeClassifier,
     "incremental_ridge": IncrementalRidgeClassifier,
-    "sgd": SGDLinearClassifier,
 }
 
 
@@ -98,11 +93,11 @@ class TrainConfig:
     artifacts_dir: str = "artifacts"
 
     def __post_init__(self) -> None:
-        if self.classifier.model not in ("sgd", "incremental_ridge", "ridge") and (
+        if self.classifier.model not in ("incremental_ridge", "ridge") and (
             self.training.batch_size is not None or self.training.epochs != 3
         ):
             raise ValueError(
-                "batch_size and epochs are only valid with 'sgd', 'ridge', or 'incremental_ridge'."
+                "batch_size and epochs are only valid with 'ridge' or 'incremental_ridge'."
             )
 
     @classmethod

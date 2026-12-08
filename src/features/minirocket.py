@@ -1,3 +1,9 @@
+# This is a modified version of the original minirocket implemention by Angus Dempster, Daniel F Schmidt, Geoffrey I Webb in:
+# MiniRocket: A Very Fast (Almost) Deterministic Transform for Time Series Classification
+# https://arxiv.org/abs/2012.08791
+
+# source: https://github.com/angus924/minirocket/blob/main/code/minirocket_multivariate.py
+
 from __future__ import annotations
 
 import numpy as np

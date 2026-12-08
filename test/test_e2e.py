@@ -5,19 +5,17 @@ import joblib
 import numpy as np
 import pytest
 
-from src.classifiers.base import ABSTAIN
-from src.classifiers.classifiers import (
-    DummyAbstainClassifier,
+from src.classifiers.base import ABSTAIN, DummyAbstainClassifier
+from src.classifiers.ridge import (
     IncrementalRidgeClassifier,
     RidgeClassifier,
 )
-from src.features.base import FeatureUnion
-from src.features.identity import IdentityFeatures
+from src.features.base import FeatureUnion, IdentityFeatures
 from src.features.minirocket import MiniRocket
 from src.features.summary_stats import SummaryStatsExtractor
+from src.preprocessing.base import IdentityStep
 from src.preprocessing.steps import (
     HampelFilter,
-    Identity,
     NaNInterpolation,
     RobustScale,
 )
@@ -114,7 +112,7 @@ def test_passthrough_identity_pipeline_e2e(synthetic_8class_dataset):
     )  # Avoid scikit-learn NaNs crash on raw passthrough
 
     pipeline = TimeSeriesPipeline(
-        preprocessing_steps=[Identity()],
+        preprocessing_steps=[IdentityStep()],
         feature_extractor=IdentityFeatures(),
         classifier=RidgeClassifier(confidence_threshold=None),
     )
@@ -134,7 +132,7 @@ def test_dummy_abstain_pipeline_e2e(synthetic_8class_dataset):
     X, y = synthetic_8class_dataset
 
     pipeline = TimeSeriesPipeline(
-        preprocessing_steps=[Identity()],
+        preprocessing_steps=[IdentityStep()],
         feature_extractor=IdentityFeatures(),
         classifier=DummyAbstainClassifier(),
     )
@@ -168,41 +166,6 @@ def test_performance_metrics_integration(synthetic_8class_dataset):
     assert score >= 0.0
     # 8 classes, 9 columns (8 classes + 1 abstain column)
     assert cm.shape == (8, 9)
-
-
-def test_yaml_config_and_sgd_validation(synthetic_8class_dataset, tmp_path):
-    """Verifies YAML config loading and pipeline fit/predict with SGD mini-batch parameters."""
-    X, y = synthetic_8class_dataset
-    yaml_content = """
-name: minirocket_sgd_test
-preprocessing:
-  steps:
-    - nan_interpolation
-    - hampel:
-        window: 5
-        n_sigmas: 3.0
-    - robust_scale
-feature_extractor:
-  components:
-    - minirocket:
-        num_features: 200
-  normalize_features: true
-classifier:
-  model: sgd
-  confidence_threshold: 0.1
-  noise_threshold: 3.5
-training:
-  cv_folds: 2
-  batch_size: 6
-  epochs: 2
-"""
-    cfg_file = tmp_path / "config.yaml"
-    cfg_file.write_text(yaml_content, encoding="utf-8")
-    cfg = TrainConfig.from_yaml(cfg_file)
-    pipeline = build_pipeline(cfg)
-    pipeline.fit(X, y, batch_size=cfg.training.batch_size, n_epochs=cfg.training.epochs)
-    preds = pipeline.predict(X)
-    assert preds.shape == (X.shape[0],)
 
 
 # ==============================================================================
@@ -274,12 +237,12 @@ def test_exact_standardization_equivalence_full_vs_minibatch(synthetic_8class_da
     )
 
     pipe_full = TimeSeriesPipeline(
-        preprocessing_steps=[Identity()],
+        preprocessing_steps=[IdentityStep()],
         feature_extractor=fe_full,
         classifier=IncrementalRidgeClassifier(),
     )
     pipe_inc = TimeSeriesPipeline(
-        preprocessing_steps=[Identity()],
+        preprocessing_steps=[IdentityStep()],
         feature_extractor=fe_incremental,
         classifier=IncrementalRidgeClassifier(),
     )
