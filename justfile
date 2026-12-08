@@ -14,7 +14,7 @@ eval data_file="test_demo" model_path="artifacts/latest":
     @echo "Evaluating model {{model_path}} on data {{data_file}}..."
     @export MODEL_WEIGHTS="{{root}}/{{model_path}}.joblib"
     uv run --project {{root}} \
-        python harness.py evaluate --model model.py --source file:data/{{data_file}}.npz
+        python contest_materials/harness.py evaluate --model model.py --source file:data/{{data_file}}.npz
 
 clean:
 	@echo "Cleaning cache files..."

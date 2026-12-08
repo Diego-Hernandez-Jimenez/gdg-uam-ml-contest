@@ -3,7 +3,7 @@ from pathlib import Path
 
 import joblib
 
-from competition_api import Sample
+from contest_materials.competition_api import Sample
 
 HERE = Path(__file__).parent
 
