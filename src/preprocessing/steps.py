@@ -7,13 +7,6 @@ from numpy.lib.stride_tricks import sliding_window_view
 from .base import Step
 
 
-class Identity(Step):
-    """Passthrough step that returns the input unchanged."""
-
-    def transform(self, series: np.ndarray) -> np.ndarray:
-        return series
-
-
 class NaNInterpolation(Step):
     """Linear NaN interpolation per channel maintaining float32 precision."""
 

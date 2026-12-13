@@ -42,3 +42,10 @@ class Pipeline(Step):
         for step in self.steps:
             out = step.transform(out)
         return out
+
+
+class IdentityStep(Step):
+    """Passthrough step that returns the input unchanged."""
+
+    def transform(self, series: np.ndarray) -> np.ndarray:
+        return series

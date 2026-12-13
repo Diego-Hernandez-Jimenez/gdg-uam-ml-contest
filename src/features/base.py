@@ -47,9 +47,13 @@ class FeatureUnion(FeatureExtractor):
 
     def _freeze_scaler(self) -> None:
         """Freeze float32 statistics for low-latency inference and free temporary scaler."""
-        if self._scaler is not None and self._scaler.mean_ is not None:
-            self.mean_ = self._scaler.mean_.astype(np.float32)
-            std = np.sqrt(self._scaler.var_).astype(np.float32)
+        if (
+            self._scaler is not None
+            and self._scaler.mean_ is not None
+            and self._scaler.var_ is not None
+        ):
+            self.mean_ = np.asarray(self._scaler.mean_, dtype=np.float32)
+            std = np.sqrt(np.asarray(self._scaler.var_, dtype=np.float32))
             std[std < 1e-8] = 1.0
             self.std_ = std
         self._scaler = None
@@ -94,3 +98,21 @@ class FeatureUnion(FeatureExtractor):
         if self.scale_features and self.mean_ is not None and self.std_ is not None:
             concat = (concat - self.mean_) / self.std_
         return concat.astype(np.float32, copy=False)
+
+
+class IdentityFeatures(FeatureExtractor):
+    """Passthrough feature extractor.
+
+    Flattens multi-channel time series into a flat feature vector per sample.
+    Supports both batch mode (N, C, L) -> (N, C * L) and
+    streaming/inference mode (C, L) -> (C * L,).
+    """
+
+    def transform(self, X: np.ndarray) -> np.ndarray:
+        is_single = X.ndim == 2
+        X_in = X[np.newaxis, ...] if is_single else X
+
+        num_examples = X_in.shape[0]
+        features = X_in.reshape(num_examples, -1)
+
+        return features[0] if is_single else features

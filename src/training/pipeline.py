@@ -1,11 +1,42 @@
 from __future__ import annotations
 
+from typing import Protocol, runtime_checkable
+
 import numpy as np
 
 from src.classifiers.base import ABSTAIN, Classifier
 from src.features.base import FeatureExtractor
 from src.preprocessing.base import Pipeline as PreprocessPipeline
 from src.preprocessing.base import Step
+
+
+@runtime_checkable
+class _ExtractorInitializer(Protocol):
+    def fit_extractors(self, X: np.ndarray) -> object: ...
+
+
+@runtime_checkable
+class _IncrementalScaler(Protocol):
+    def partial_fit_scaler(self, X_batch: np.ndarray) -> object: ...
+
+    def finalize_scaler(self) -> object: ...
+
+
+@runtime_checkable
+class _IncrementalClassifier(Protocol):
+    def partial_fit_model(
+        self, X_batch: np.ndarray, y_batch: np.ndarray, classes: np.ndarray
+    ) -> None: ...
+
+
+@runtime_checkable
+class _ClassWeightSetter(Protocol):
+    def set_class_weights_from_labels(self, y_all: np.ndarray) -> None: ...
+
+
+@runtime_checkable
+class _FitFinalizer(Protocol):
+    def finalize_fit(self) -> object: ...
 
 
 class TimeSeriesPipeline:
@@ -60,7 +91,7 @@ class TimeSeriesPipeline:
             n_samples, size=min(batch_size, n_samples), replace=False
         )
         X_sub_clean = self.preprocessing.fit(X[subset_idx]).transform(X[subset_idx])
-        if hasattr(self.feature_extractor, "fit_extractors"):
+        if isinstance(self.feature_extractor, _ExtractorInitializer):
             self.feature_extractor.fit_extractors(X_sub_clean)
         else:
             self.feature_extractor.fit(X_sub_clean)
@@ -68,6 +99,11 @@ class TimeSeriesPipeline:
 
         # Pass 1: Compute exact global feature mean & std across all mini-batches
         if getattr(self.feature_extractor, "scale_features", False):
+            if not isinstance(self.feature_extractor, _IncrementalScaler):
+                raise TypeError(
+                    "Feature extractors with scale_features must implement "
+                    "incremental scaler methods."
+                )
             for start in range(0, n_samples, batch_size):
                 X_b = self.preprocessing.transform(
                     X[start : min(start + batch_size, n_samples)]
@@ -76,12 +112,12 @@ class TimeSeriesPipeline:
             self.feature_extractor.finalize_scaler()
 
         # 2. If classifier supports incremental learning (SGD or IncrementalRidgeClassifier)
-        if hasattr(self.classifier, "partial_fit_model"):
-            if hasattr(self.classifier, "set_class_weights_from_labels"):
+        if isinstance(self.classifier, _IncrementalClassifier):
+            if isinstance(self.classifier, _ClassWeightSetter):
                 self.classifier.set_class_weights_from_labels(y)
 
             effective_epochs = (
-                1 if hasattr(self.classifier, "finalize_fit") else n_epochs
+                1 if isinstance(self.classifier, _FitFinalizer) else n_epochs
             )
             for _ in range(effective_epochs):
                 perm = rng.permutation(n_samples)
@@ -91,7 +127,7 @@ class TimeSeriesPipeline:
                     feats_b = self.feature_extractor.transform(X_b)
                     self.classifier.partial_fit_model(feats_b, y[idx], classes=classes)
 
-            if hasattr(self.classifier, "finalize_fit"):
+            if isinstance(self.classifier, _FitFinalizer):
                 self.classifier.finalize_fit()
             return self
 

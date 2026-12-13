@@ -10,9 +10,9 @@ configs/*
 scripts/
 
 
-# the rest of contest materials
+# contest materials
 examples/
 colab.ipynb
-competition_api.py
-harness.py
-README_CONTEST.md
+# competition_api.py
+# harness.py
+# README_CONTEST.md
