@@ -1,5 +1,5 @@
 # uvx prek run --all-files
-
+exclude: ^(contest_materials|notebooks)/
 repos:
   - repo: builtin
     hooks:
@@ -18,4 +18,3 @@ repos:
     rev: v0.0.73
     hooks:
       - id: ty
-        exclude: ^notebooks/

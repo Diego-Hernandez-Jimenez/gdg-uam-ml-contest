@@ -90,7 +90,7 @@ When multiple `alphas` are provided, the classifier holds out a random subset wh
 Each candidate is scaled by the mean diagonal of the centered Gram matrix:
 
 $$
-d = \max\left(\frac{\operatorname{tr}(G_c)}{F}, 1\right),\qquad
+d = \max\left(\frac{\mathrm{tr}(G_c)}{F}, 1\right),\qquad
 \lambda_{\text{eff}} = \alpha d
 $$
 

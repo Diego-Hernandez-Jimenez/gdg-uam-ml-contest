@@ -9,13 +9,13 @@ The competition consists of classifying multichannel time series into 8 classes 
 
 Key requirements and evaluation constraints:
 
-- Input: Each sample contains 4 channels × 256 time steps (float32), potentially including NaN values, alongside metadata (sample_rate, group, level).
-- Output: Model.predict(x) must return an integer class ID (0–7), or ABSTAIN (-1) when the model cannot make a reliable prediction.
-- Submission: A GitHub repository containing a top-level model.py implementing class Model, all pre-trained model weights and dependencies (requirements.txt). Training takes place beforehand; no training or internet access is available during inference.
-- Inference constraints: Predictions are processed one sample at a time. Each run has a 60-second cumulative prediction budget, with a maximum of 0.5 seconds per prediction (calls exceeding 0.75 seconds are terminated). Model initialization has a separate 120-second timeout.
-- Evaluation: Three independent runs are performed in Google Colab, and the final ranking uses their mean score.
-- Scoring: The metric combines prediction speed, per-class precision and penalties for incorrect predictions. It uses a geometric mean across all 8 classes, making balanced performance particularly important. Abstentions are neither correct nor incorrect, but still count towards the evaluated samples.
-- Generalization: Evaluation samples may differ from the training data in noise, value ranges and class distribution. Validation on held-out data and test_demo.npz is therefore essential.
+- **Input**: Each sample contains 4 channels × 256 time steps (float32), potentially including NaN values, alongside metadata (sample_rate, group, level).
+- **Output**: Model.predict(x) must return an integer class ID (0–7), or ABSTAIN (-1) when the model cannot make a reliable prediction.
+- **Submission**: A GitHub repository containing a top-level model.py implementing class Model, all pre-trained model weights and dependencies (requirements.txt). Training takes place beforehand; no training or internet access is available during inference.
+- **Inference constraints**: Predictions are processed one sample at a time. Each run has a 60-second cumulative prediction budget, with a maximum of 0.5 seconds per prediction (calls exceeding 0.75 seconds are terminated). Model initialization has a separate 120-second timeout.
+- **Evaluatio**n: Three independent runs are performed in Google Colab, and the final ranking uses their mean score.
+- **Scoring**: The metric combines prediction speed, per-class precision and penalties for incorrect predictions. It uses a geometric mean across all 8 classes, making balanced performance particularly important. Abstentions are neither correct nor incorrect, but still count towards the evaluated samples.
+- **Generalization**: Evaluation samples may differ from the training data in noise, value ranges and class distribution. Validation on held-out data and test_demo.npz is therefore essential.
 
 **Important**: Optimize not only for accuracy but also for inference speed and balanced performance across all classes.
 
@@ -43,6 +43,65 @@ For the complete rules, setup instructions, evaluation details and scoring formu
 ---
 
 ## Proposal
+
+```bash
+.
+├── README.md
+├── artifacts
+│   ├── latest.joblib
+│   ├── latest_minirocket2500-full.joblib
+│   ├── latest_minirocket2500-train.joblib
+│   ├── metrics (generated with an execution)
+│   └── parameters (generated with an execution)
+├── configs
+│   ├── minirocket.yaml
+├── contest_materials
+│   ├── README.md
+│   ├── competition_api.py
+│   └── harness.py
+├── justfile
+├── model.py
+├── notebooks
+│   ├── colab.ipynb
+│   ├── eda.ipynb
+│   └── submission_test.ipynb
+├── pyproject.toml
+├── pytest.ini
+├── requirements.txt
+├── src
+│   ├── __init__.py
+│   ├── classifiers
+│   │   ├── README.md
+│   │   ├── __init__.py
+│   │   ├── base.py
+│   │   └── ridge.py
+│   ├── features
+│   │   ├── README.md
+│   │   ├── __init__.py
+│   │   ├── base.py
+│   │   ├── baseline_features.py
+│   │   ├── minirocket.py
+│   │   └── summary_stats.py
+│   ├── preprocessing
+│   │   ├── README.md
+│   │   ├── __init__.py
+│   │   ├── base.py
+│   │   └── steps.py
+│   ├── train.py
+│   └── training
+│       ├── README.md
+│       ├── __init__.py
+│       ├── config.py
+│       ├── performance.py
+│       └── pipeline.py
+├── test
+│   ├── test_classifiers.py
+│   ├── test_config.py
+│   ├── test_e2e.py
+│   ├── test_features.py
+│   └── test_preprocess.py
+└── uv.lock
+```
 
 ### Configuration overview and justification:
 We implement a pipeline configured in configs/minirocket.yaml under the name minirocket2500-full. It relies on signal preprocessing, random kernel feature maps, and linear classification:
